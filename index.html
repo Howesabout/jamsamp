@@ -192,11 +192,16 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem('js-'+k));return
 const lsSet=(k,v)=>{try{localStorage.setItem('js-'+k,JSON.stringify(v))}catch(e){}};
 
 /* ---------- audio graph: silent until something plays ---------- */
-const ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
-const master=ctx.createGain(),comp=ctx.createDynamicsCompressor();
-comp.threshold.value=-8;comp.knee.value=6;comp.ratio.value=10;comp.attack.value=.003;comp.release.value=.15;
-master.connect(comp).connect(ctx.destination);
-const resume=()=>{if(ctx.state!=='running')ctx.resume()};
+// the audio engine starts on the first click or key press: Chrome keeps one started earlier switched off
+let ctx=null,master=null,warnT=0;
+function resume(){
+  if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+    master=ctx.createGain();master.gain.value=S.vol;const comp=ctx.createDynamicsCompressor();
+    comp.threshold.value=-8;comp.knee.value=6;comp.ratio.value=10;comp.attack.value=.003;comp.release.value=.15;
+    master.connect(comp).connect(ctx.destination)}
+  if(ctx.state!=='running'){ctx.resume().catch(()=>{});clearTimeout(warnT);
+    warnT=setTimeout(()=>{if(ctx.state!=='running')msg('Sound is blocked by the browser. Click anywhere on the page, then play again.')},600)}
+  return ctx}
 addEventListener('pointerdown',resume,true);addEventListener('keydown',resume,true);
 
 /* ---------- state ---------- */
@@ -204,10 +209,8 @@ const PKEYS=['name','start','end','root','lo','hi','tune','fine','vol','att','re
 const defSlot=i=>({name:'',buf:null,start:0,end:0,root:60,lo:KIT0+i,hi:KIT0+i,tune:0,fine:0,vol:1,att:.002,rel:.12,loop:false,oneshot:false});
 const slots=Array.from({length:NS},(_,i)=>defSlot(i));
 const S=Object.assign({sel:0,mode:'sel',vol:.9,oct:0,src:null,dev:{},gain:1,wait:false,takes:0},lsGet('s',{}));
-const firstVisit=localStorage.getItem('js-s')===null;
 const saveS=()=>lsSet('s',S);
 let saveT=0;const saveParams=()=>{clearTimeout(saveT);saveT=setTimeout(()=>lsSet('p',slots.map(s=>Object.fromEntries(PKEYS.map(k=>[k,s[k]])))),200)};
-master.gain.value=S.vol;
 const cur=()=>slots[S.sel];
 const msg=t=>{$('msg').textContent=t};
 
@@ -359,7 +362,7 @@ async function loadFiles(fs,first){
   let i=first,done=0,last=first;
   for(const f of fs){
     if(done>0){let j=i;while(j<NS&&slots[j].buf)j++;if(j>=NS){msg('No empty pads left for the rest');break}i=j}   // further files go to the next empty pads
-    try{const buf=await ctx.decodeAudioData(await f.arrayBuffer());snapshot(i);stopSlot(slots[i]);
+    try{const buf=await resume().decodeAudioData(await f.arrayBuffer());snapshot(i);stopSlot(slots[i]);
       Object.assign(slots[i],{buf,name:f.name.replace(/\.[^.]+$/,'').slice(0,40),start:0,end:buf.duration});autoTrim(slots[i]);
       storeAudio(i);last=i;done++;i++}
     catch(e){msg(`Couldn’t read “${f.name}”`)}
@@ -444,7 +447,7 @@ function learnOff(){learn=null;renderMap();kbHint()}
 /* ---------- mode ---------- */
 function renderMode(){document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode))}
 $('mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;allOff();S.mode=b.dataset.m;learn=null;saveS();renderMode();renderPads();renderMap();renderKb()});
-$('mvol').value=S.vol;$('mvol').addEventListener('input',()=>{S.vol=+$('mvol').value;master.gain.setTargetAtTime(S.vol,ctx.currentTime,.02);saveS()});
+$('mvol').value=S.vol;$('mvol').addEventListener('input',()=>{S.vol=+$('mvol').value;if(master)master.gain.setTargetAtTime(S.vol,ctx.currentTime,.02);saveS()});
 
 /* ---------- voices ---------- */
 const voices=new Set();   // {src,g,s,n,id,t0,rate,off}
@@ -453,6 +456,7 @@ function targets(n){
   if(S.mode==='kit'){const s=slots[n-KIT0];return s&&s.buf?[[s,0]]:[]}
   return slots.filter(s=>s.buf&&n>=s.lo&&n<=s.hi).map(s=>[s,s.lo===s.hi?0:n-s.root])}   // a pad on one key plays at its own pitch
 function startVoice(s,semi,vel,id){
+  resume();
   const t=ctx.currentTime,b=s.buf,st=Math.min(s.start,b.duration-.001),en=Math.max(Math.min(s.end,b.duration),st+.001);
   const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=b;
   const rate=2**((semi+s.tune+s.fine/100)/12);src.playbackRate.value=rate;
@@ -528,7 +532,7 @@ if(navigator.requestMIDIAccess)navigator.requestMIDIAccess().then(a=>{
     if(c===0x90&&v>0)noteOn(n,'m'+n,v/127);else if(c===0x80||(c===0x90&&v===0))noteOff(n,'m'+n)});hook();a.onstatechange=hook}).catch(()=>{});
 
 /* ---------- demo sounds for a first visit, so the keyboard plays straight away ---------- */
-function demos(){const sr=ctx.sampleRate,mk=(sec,f)=>{const d=new Float32Array(Math.floor(sec*sr));for(let i=0;i<d.length;i++)d[i]=f(i/sr);
+function demos(){const sr=48000,mk=(sec,f)=>{const d=new Float32Array(Math.floor(sec*sr));for(let i=0;i<d.length;i++)d[i]=f(i/sr);
     let p=0;for(const v of d)p=Math.max(p,Math.abs(v));for(let i=0;i<d.length;i++)d[i]*=.9/p;return makeBuf([d],sr)};
   let seed=1;const rnd=()=>(seed=(seed*16807)%2147483647)/1073741823.5-1;
   const f0=261.63,TAU=2*Math.PI;
@@ -547,7 +551,7 @@ function demos(){const sr=ctx.sampleRate,mk=(sec,f)=>{const d=new Float32Array(M
   const ps=lsGet('p',null);if(ps)ps.forEach((p,i)=>{if(i<NS)Object.assign(slots[i],p)});
   await loadAudio();
   slots.forEach(s=>{if(s.buf){s.end=Math.min(s.end||s.buf.duration,s.buf.duration);s.start=Math.min(s.start,s.end)}});
-  if(firstVisit)demos();saveS();
+  if(!slots.some(s=>s.buf))demos();   // nothing saved (or every pad cleared): start with the demo sounds so the keys playsaveS();
   if(S.src==='mic'||S.src==='line'){S.src=null}   // don't open the microphone without being asked
   renderMode();renderSource();renderPads();renderEditor();renderKb();setOct(S.oct);
   new ResizeObserver(()=>{drawWave();renderPads()}).observe(wc);
