@@ -13,11 +13,15 @@ Open `index.html` in Chrome, click a pad, and play the keyboard. Four demo sound
 
 ## Trim
 
-Drag the start and end markers on the waveform (or use the arrow keys; add Shift for the end marker). **Auto-trim**, **Crop**, **Normalise**, **Reverse**, **Save WAV**, **Clear pad** and one step of **Undo**.
+Drag the start and end markers on the waveform (or use the arrow keys; add Shift for the end marker, and use up/down for the loop marker). **Auto-trim**, **Crop**, **Normalise**, **Reverse**, **Save WAV**, **Clear pad** and one step of **Undo**.
 
 ## Shape and map
 
 Each pad has volume, tune, fine tune, attack and release, plus **Loop while held** and **Play to the end** (one-shot).
+
+**Loops without clicks:** when Loop is on, a yellow **L** marker sets where the loop starts, so the attack plays once and only the sustained part repeats. **Crossfade** (default 100 ms) blends the end of the loop into the sound just before the loop start, so the jump back is seamless instead of clicking. Natural sounds usually want 50–200 ms.
+
+**Filter and reverb:** each pad has an optional low-pass, high-pass or band-pass filter with cutoff and resonance, and its own reverb amount. **Room size** sets the reverb length (0.4–8 s) for all pads. Cutoff, resonance and reverb changes are heard on notes that are already playing.
 
 The keyboard plays in one of three ways:
 

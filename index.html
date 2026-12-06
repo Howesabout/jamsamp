@@ -52,6 +52,13 @@ input[type=range]{accent-color:var(--sl);width:130px;height:28px}
 .pad.drop{outline:3px dashed var(--rec);outline-offset:2px}
 /* three steps */
 .ed{display:grid;grid-template-columns:minmax(260px,1fr) minmax(320px,1.6fr) minmax(250px,1fr);gap:12px}
+
+.panel.fx{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr 1fr;gap:10px 24px;align-items:center}
+.fx h2{grid-column:1/-1}
+.fx .col{display:flex;flex-direction:column;gap:6px}
+.fx .lbl{grid-template-columns:6.5em 1fr 4.6em}
+@media(max-width:1000px){.panel.fx{grid-template-columns:1fr 1fr}.fx .col:first-of-type{grid-column:1/-1}}
+@media(max-width:640px){.panel.fx{grid-template-columns:1fr}}
 @media(max-width:1000px){.ed{grid-template-columns:1fr 1fr}.ed .trim{grid-column:1/-1;order:-1}}
 @media(max-width:640px){.ed{grid-template-columns:1fr}.pads{grid-template-columns:repeat(3,1fr)}}
 .panel{background:#0000000d;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
@@ -139,7 +146,7 @@ kbd{font:600 13px Archivo,sans-serif;border:1px solid currentColor;border-radius
       <section class="panel trim" aria-labelledby="h2s">
         <h2 id="h2s"><i>2</i>Trim</h2>
         <input class="name" id="name" aria-label="Sample name" placeholder="Empty pad">
-        <div class="lcd"><canvas id="wavec" tabindex="0" aria-label="Waveform. Drag the green markers to set the start and end. Arrow keys move the start; Shift with arrow keys moves the end."></canvas>
+        <div class="lcd"><canvas id="wavec" tabindex="0" aria-label="Waveform. Drag the markers to set the start and end. Arrow keys move the start; Shift with arrow keys moves the end; up and down arrows move the yellow loop marker."></canvas>
           <div class="status"><span id="times">—</span><span id="msg" aria-live="polite"></span></div></div>
         <div class="btns">
           <button class="btn dark" id="prev">▶ Play</button>
@@ -161,12 +168,26 @@ kbd{font:600 13px Archivo,sans-serif;border:1px solid currentColor;border-radius
         <label class="lbl"><span>Release</span><input type="range" data-p="rel" min="0" max="1" step=".001"><output></output></label>
         <div class="row"><label class="chk"><input type="checkbox" data-p="loop"> Loop while held</label>
           <label class="chk"><input type="checkbox" data-p="oneshot"> Play to the end</label></div>
+        <div id="xfRow" hidden style="display:flex;flex-direction:column;gap:4px">
+          <label class="lbl"><span>Crossfade</span><input type="range" data-p="xf" min="0" max=".5" step=".005"><output></output></label>
+          <p class="note">Blends the end of the loop into the sound before the loop start, so it repeats without a click. Drag the yellow <b>L</b> marker to choose where the loop starts; the shaded part is the blend.</p></div>
         <div id="mapBox" style="display:flex;flex-direction:column;gap:6px">
           <div class="step" data-z="root"><span style="width:5.5em">Root note</span><button class="btn" data-d="-1" aria-label="Root note down">−</button><output></output><button class="btn" data-d="1" aria-label="Root note up">+</button><button class="btn learn" aria-pressed="false">Set by key</button></div>
           <div class="step" data-z="lo"><span style="width:5.5em">Lowest key</span><button class="btn" data-d="-1" aria-label="Lowest key down">−</button><output></output><button class="btn" data-d="1" aria-label="Lowest key up">+</button><button class="btn learn" aria-pressed="false">Set by key</button></div>
           <div class="step" data-z="hi"><span style="width:5.5em">Highest key</span><button class="btn" data-d="-1" aria-label="Highest key down">−</button><output></output><button class="btn" data-d="1" aria-label="Highest key up">+</button><button class="btn learn" aria-pressed="false">Set by key</button></div>
           <p class="note" id="mapNote"></p>
         </div>
+      </section>
+      <section class="panel fx" aria-labelledby="h4s">
+        <h2 id="h4s"><i>4</i>Filter &amp; reverb</h2>
+        <div class="col"><span class="grpL">Filter for this pad</span>
+          <div class="seg" id="ftSeg" role="group" aria-label="Filter type"><button data-ft="off">Off</button><button data-ft="lp">Low-pass</button><button data-ft="hp">High-pass</button><button data-ft="bp">Band-pass</button></div></div>
+        <div class="col">
+          <label class="lbl"><span>Cutoff</span><input type="range" data-p="fc" min="0" max="1" step=".002"><output></output></label>
+          <label class="lbl"><span>Resonance</span><input type="range" data-p="fq" min="0" max="1" step=".01"><output></output></label></div>
+        <div class="col">
+          <label class="lbl"><span>Reverb (pad)</span><input type="range" data-p="rv" min="0" max="1" step=".01"><output></output></label>
+          <label class="lbl"><span>Room size (all)</span><input type="range" id="rvSize" min="0" max="1" step=".01"><output id="rvSizeO"></output></label></div>
       </section>
     </div>
     <div class="kbbar">
@@ -177,7 +198,8 @@ kbd{font:600 13px Archivo,sans-serif;border:1px solid currentColor;border-radius
   </div>
   <div class="help">
     <div><h2>Get a sound</h2>Click a pad, pick <b>Mic</b>, <b>Line in</b> or <b>File</b>, then press <b>Record</b> (or <kbd>R</kbd>) and press it again to stop. Tick <b>Start when sound starts</b> to begin recording the moment you play. Recording stops by itself after 60 seconds.</div>
-    <div><h2>Trim</h2>Drag the green markers on the waveform, or press <b>Auto-trim</b> to cut the silence at each end. <b>Crop</b> throws away what's outside the markers. <b>Undo</b> brings back the last pad you changed.</div>
+    <div><h2>Trim</h2>Drag the green markers on the waveform, or press <b>Auto-trim</b> to cut the silence at each end. <b>Crop</b> throws away what's outside the markers. <b>Undo</b> brings back the last pad you changed. For a loop that doesn't click, tick <b>Loop while held</b>, drag the yellow <b>L</b> marker past the attack, and raise <b>Crossfade</b> until the join is smooth.</div>
+    <div><h2>Filter &amp; reverb</h2>Each pad can have a low-pass, high-pass or band-pass filter and its own amount of reverb. <b>Room size</b> sets how long the reverb rings for every pad. Moving the cutoff or reverb while a note is held changes it as you listen.</div>
     <div><h2>Play</h2><b>Selected pad</b> spreads the chosen pad across the keyboard, pitched up and down from its root note. <b>Kit</b> puts pads 1–12 on the keys C4–B4, one each, unpitched. <b>Zones</b> lets you give each pad its own range of keys, and pads can overlap to layer. Play with the mouse, touch, <kbd>A</kbd>–<kbd>'</kbd> and <kbd>W E T Y U O P</kbd> (<kbd>Z</kbd>/<kbd>X</kbd> change octave), or a MIDI keyboard in Chrome.</div>
   </div>
 </main>
@@ -193,22 +215,32 @@ const lsSet=(k,v)=>{try{localStorage.setItem('js-'+k,JSON.stringify(v))}catch(e)
 
 /* ---------- audio graph: silent until something plays ---------- */
 // the audio engine starts on the first click or key press: Chrome keeps one started earlier switched off
-let ctx=null,master=null,warnT=0;
+let ctx=null,master=null,warnT=0,rvIn=null,conv=null,irT=0;
+// reverb: a convolver fed with a made-up room (stereo noise that dies away, getting darker as it goes)
+const rvSec=v=>.4+v*v*7.6;
+function makeIR(){if(!ctx)return;const sr=ctx.sampleRate,T=rvSec(S.rvSize),n=Math.floor(sr*(T+.05)),pre=Math.floor(sr*.012),b=ctx.createBuffer(2,n,sr);
+  for(let c=0;c<2;c++){const d=b.getChannelData(c);let lp=0;
+    for(let i=pre;i<n;i++){const t=(i-pre)/sr,k=Math.min(.95,.15+.8*t/T);lp+=(Math.random()*2-1-lp)*(1-k);d[i]=lp*Math.exp(-6.9*t/T)*(1+k)}}
+  conv.buffer=b}
 function resume(){
   if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
     master=ctx.createGain();master.gain.value=S.vol;const comp=ctx.createDynamicsCompressor();
     comp.threshold.value=-8;comp.knee.value=6;comp.ratio.value=10;comp.attack.value=.003;comp.release.value=.15;
-    master.connect(comp).connect(ctx.destination)}
+    master.connect(comp).connect(ctx.destination);
+    rvIn=ctx.createGain();conv=ctx.createConvolver();const rvOut=ctx.createGain();rvOut.gain.value=1.6;
+    rvIn.connect(conv).connect(rvOut).connect(master);makeIR()}
   if(ctx.state!=='running'){ctx.resume().catch(()=>{});clearTimeout(warnT);
     warnT=setTimeout(()=>{if(ctx.state!=='running')msg('Sound is blocked by the browser. Click anywhere on the page, then play again.')},600)}
   return ctx}
 addEventListener('pointerdown',resume,true);addEventListener('keydown',resume,true);
 
 /* ---------- state ---------- */
-const PKEYS=['name','start','end','root','lo','hi','tune','fine','vol','att','rel','loop','oneshot'];
-const defSlot=i=>({name:'',buf:null,start:0,end:0,root:60,lo:KIT0+i,hi:KIT0+i,tune:0,fine:0,vol:1,att:.002,rel:.12,loop:false,oneshot:false});
+const PKEYS=['name','start','end','root','lo','hi','tune','fine','vol','att','rel','loop','oneshot','ls','xf','ft','fc','fq','rv'];
+const defSlot=i=>({name:'',buf:null,start:0,end:0,root:60,lo:KIT0+i,hi:KIT0+i,tune:0,fine:0,vol:1,att:.002,rel:.12,loop:false,oneshot:false,ls:null,xf:.1,ft:'off',fc:.6,fq:.2,rv:0});
+// loop start: its own marker, or the start marker until it's moved
+const lsOf=s=>Math.max(s.start,Math.min(s.ls??s.start,s.end-.01));
 const slots=Array.from({length:NS},(_,i)=>defSlot(i));
-const S=Object.assign({sel:0,mode:'sel',vol:.9,oct:0,src:null,dev:{},gain:1,wait:false,takes:0},lsGet('s',{}));
+const S=Object.assign({rvSize:.45,sel:0,mode:'sel',vol:.9,oct:0,src:null,dev:{},gain:1,wait:false,takes:0},lsGet('s',{}));
 const saveS=()=>lsSet('s',S);
 let saveT=0;const saveParams=()=>{clearTimeout(saveT);saveT=setTimeout(()=>lsSet('p',slots.map(s=>Object.fromEntries(PKEYS.map(k=>[k,s[k]])))),200)};
 const cur=()=>slots[S.sel];
@@ -238,6 +270,23 @@ function peaks(b,w){const k=wpeaks.get(b);if(k&&k.w===w)return k;const mn=new Fl
   for(let x=0;x<w;x++){const a=Math.floor(x*b.length/w),e=Math.max(a+1,Math.floor((x+1)*b.length/w));let lo=1,hi=-1;
     for(let i=a;i<e;i+=Math.max(1,(e-a)>>7)){const v=(d[i]+d2[i])/2;if(v<lo)lo=v;if(v>hi)hi=v}mn[x]=lo;mx[x]=hi}
   const r={w,mn,mx};wpeaks.set(b,r);return r}
+
+/* ---------- seamless loops ----------
+   The last part of the loop is crossfaded (equal power) with the audio that leads up to the loop start,
+   so when playback jumps back from the end to the loop start the waveform carries straight on: no click.
+   If there's too little audio before the loop start, the loop start moves later by the crossfade length instead. */
+function loopRender(s){
+  const b=s.buf,sr=b.sampleRate,le=Math.min(b.length,Math.round(s.end*sr)),ls=Math.round(lsOf(s)*sr);
+  const X=Math.min(Math.round((s.xf??.1)*sr),Math.floor((le-ls)/2)),key=[b.length,ls,le,X].join();
+  if(s._lp&&s._lp.b===b&&s._lp.key===key)return s._lp;
+  let r;
+  if(X<16)r={buf:b,ls:ls/sr,le:le/sr};
+  else{const pre=ls>=X,chs=[];
+    for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c),o=d.slice(0,le);
+      for(let k=0;k<X;k++){const a=(k+.5)/X;o[le-X+k]=d[le-X+k]*Math.cos(a*Math.PI/2)+d[pre?ls-X+k:ls+k]*Math.sin(a*Math.PI/2)}
+      chs.push(o)}
+    r={buf:makeBuf(chs,sr),ls:(pre?ls:ls+X)/sr,le:le/sr}}
+  r.b=b;r.key=key;s._lp=r;return r}
 
 /* ---------- undo: one step back for the last pad changed ---------- */
 let undo=null;
@@ -376,7 +425,7 @@ function renderEditor(){const s=cur();
   $('name').value=s.name;$('name').disabled=!s.buf;
   ['prev','atrim','crop','norm','rev','wavb','clear'].forEach(id=>$(id).disabled=!s.buf);
   document.querySelectorAll('[data-p]').forEach(el=>{const k=el.dataset.p;if(el.type==='checkbox')el.checked=s[k];else{el.value=k==='att'||k==='rel'?Math.sqrt(s[k]/3):s[k];showP(el)}});
-  renderMap();drawWave()}
+  $('xfRow').hidden=!s.loop;renderFx();renderMap();drawWave()}
 function drawWave(){const s=cur(),dpr=devicePixelRatio||1,w=wc.clientWidth,h=wc.clientHeight;wc.width=w*dpr;wc.height=h*dpr;
   const g=wc.getContext('2d');g.scale(dpr,dpr);g.clearRect(0,0,w,h);
   g.strokeStyle='#8ff0b822';g.beginPath();g.moveTo(0,h/2);g.lineTo(w,h/2);g.stroke();
@@ -386,20 +435,26 @@ function drawWave(){const s=cur(),dpr=devicePixelRatio||1,w=wc.clientWidth,h=wc.
   const xs=s.start/b.duration*w,xe=s.end/b.duration*w;
   for(let x=0;x<pk.w;x++){g.fillStyle=x<xs||x>xe?'#8ff0b840':'#8ff0b8';const y1=(1-pk.mx[x]*sc)*h/2,y2=(1-pk.mn[x]*sc)*h/2;g.fillRect(x,y1,1,Math.max(1,y2-y1))}
   g.fillStyle='#00000066';g.fillRect(0,0,xs,h);g.fillRect(xe,0,w-xe,h);
+  if(s.loop){const xl=lsOf(s)/b.duration*w,X=Math.min(s.xf??.1,(s.end-lsOf(s))/2)/b.duration*w;
+    g.fillStyle='#ffd24a33';g.fillRect(xe-X,0,X,h);g.fillStyle='#ffd24a';g.fillRect(xl-1,0,2,h);
+    g.beginPath();g.moveTo(xl,h);g.lineTo(xl+12,h);g.lineTo(xl,h-14);g.fill();g.fillStyle='#0f1d17';g.font='700 9px Archivo';g.fillText('L',xl+2,h-3)}
   for(const[x,lab]of[[xs,'S'],[xe,'E']]){g.fillStyle='#3cff8f';g.fillRect(x-1,0,2,h);g.beginPath();
     const d=lab==='S'?1:-1;g.moveTo(x,0);g.lineTo(x+12*d,0);g.lineTo(x,14);g.fill();g.fillStyle='#0f1d17';g.font='700 9px Archivo';g.fillText(lab,x+(d>0?2:-8),9)}
-  if(s.loop){g.strokeStyle='#3cff8f88';g.setLineDash([4,4]);g.strokeRect(xs,h-6,xe-xs,4);g.setLineDash([])}
   if(playhead!=null){g.fillStyle='#fff';g.fillRect(playhead/b.duration*w,0,1.5,h)}
-  $('times').textContent=`${s.start.toFixed(3)} – ${s.end.toFixed(3)} s  (${(s.end-s.start).toFixed(2)} s${b.numberOfChannels>1?', stereo':', mono'})`}
+  $('times').textContent=`${s.start.toFixed(3)} – ${s.end.toFixed(3)} s  ${s.loop?`loop from ${lsOf(s).toFixed(3)} `:''}(${(s.end-s.start).toFixed(2)} s${b.numberOfChannels>1?', stereo':', mono'})`}
 const tAt=e=>{const r=wc.getBoundingClientRect();return Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*cur().buf.duration};
 wc.addEventListener('pointerdown',e=>{const s=cur();if(!s.buf)return;wc.setPointerCapture(e.pointerId);const t=tAt(e);
-  drag=Math.abs(t-s.start)<=Math.abs(t-s.end)?'start':'end';moveMarker(drag,t)});
+  const ms=[['start',s.start],['end',s.end]];if(s.loop)ms.push(['ls',lsOf(s)]);
+  drag=ms.reduce((a,m)=>Math.abs(t-m[1])<Math.abs(t-a[1])?m:a)[0];moveMarker(drag,t)});
 wc.addEventListener('pointermove',e=>{if(drag&&wc.hasPointerCapture(e.pointerId))moveMarker(drag,tAt(e))});
 wc.addEventListener('pointerup',()=>{drag=null;saveParams()});
-wc.addEventListener('keydown',e=>{const s=cur();if(!s.buf)return;const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(!d)return;e.preventDefault();e.stopPropagation();
-  const step=s.buf.duration*(e.altKey?.001:.01);moveMarker(e.shiftKey?'end':'start',s[e.shiftKey?'end':'start']+d*step);saveParams()});
+wc.addEventListener('keydown',e=>{const s=cur();if(!s.buf)return;const d={ArrowLeft:-1,ArrowRight:1,ArrowDown:-1,ArrowUp:1}[e.key];if(!d)return;e.preventDefault();e.stopPropagation();
+  const k=e.key.length>9?'ls':e.shiftKey?'end':'start',v=k==='ls'?lsOf(s):s[k];   // up/down move the loop marker
+  moveMarker(k,v+d*s.buf.duration*(e.altKey?.001:.01));saveParams()});
 function moveMarker(k,t){const s=cur(),min=.005;
-  if(k==='start')s.start=Math.max(0,Math.min(t,s.end-min));else s.end=Math.min(s.buf.duration,Math.max(t,s.start+min));drawWave()}
+  if(k==='start')s.start=Math.max(0,Math.min(t,s.end-min));else if(k==='end')s.end=Math.min(s.buf.duration,Math.max(t,s.start+min));
+  else s.ls=Math.max(s.start,Math.min(t,s.end-.01));
+  if(s.ls!=null&&s.ls<s.start)s.ls=null;drawWave()}
 $('name').addEventListener('input',()=>{cur().name=$('name').value;saveParams();renderPads()});
 $('prev').addEventListener('pointerdown',e=>{if(cur().buf){$('prev').setPointerCapture(e.pointerId);auditionOn(S.sel,'prev')}});
 ['pointerup','pointercancel'].forEach(t=>$('prev').addEventListener(t,()=>auditionOff('prev')));
@@ -408,11 +463,11 @@ $('prev').addEventListener('keyup',e=>{if(e.key==='Enter'||e.key===' ')auditionO
 $('atrim').addEventListener('click',()=>{autoTrim(cur());saveParams();drawWave();msg('Silence trimmed')});
 function editBuf(fn,note){const i=S.sel,s=slots[i];if(!s.buf)return;snapshot(i);stopSlot(s);fn(s);storeAudio(i);saveParams();renderEditor();renderPads();msg(note)}
 $('crop').addEventListener('click',()=>editBuf(s=>{const b=s.buf,a=Math.floor(s.start*b.sampleRate),e=Math.max(a+1,Math.floor(s.end*b.sampleRate));
-  s.buf=makeBuf(Array.from({length:b.numberOfChannels},(_,c)=>b.getChannelData(c).slice(a,e)),b.sampleRate);s.start=0;s.end=s.buf.duration},'Cropped to the markers'));
+  s.buf=makeBuf(Array.from({length:b.numberOfChannels},(_,c)=>b.getChannelData(c).slice(a,e)),b.sampleRate);if(s.ls!=null)s.ls-=s.start;s.start=0;s.end=s.buf.duration},'Cropped to the markers'));
 $('norm').addEventListener('click',()=>editBuf(s=>{const b=s.buf,p=peakOf(b);if(!p)return;const k=.98/p;
   s.buf=makeBuf(Array.from({length:b.numberOfChannels},(_,c)=>b.getChannelData(c).map(v=>v*k)),b.sampleRate)},'Normalised'));
 $('rev').addEventListener('click',()=>editBuf(s=>{const b=s.buf,d=b.duration;
-  s.buf=makeBuf(Array.from({length:b.numberOfChannels},(_,c)=>b.getChannelData(c).slice().reverse()),b.sampleRate);[s.start,s.end]=[d-s.end,d-s.start]},'Reversed'));
+  s.buf=makeBuf(Array.from({length:b.numberOfChannels},(_,c)=>b.getChannelData(c).slice().reverse()),b.sampleRate);[s.start,s.end]=[d-s.end,d-s.start];s.ls=null},'Reversed'));
 $('clear').addEventListener('click',()=>editBuf(s=>{Object.assign(s,{...defSlot(S.sel),root:s.root,lo:s.lo,hi:s.hi})},'Pad cleared — Undo brings it back'));
 $('wavb').addEventListener('click',()=>{const s=cur();if(!s.buf)return;const a=document.createElement('a');a.href=URL.createObjectURL(wav(s));
   a.download=(s.name||'sample').replace(/[^\w\- ]+/g,'_')+'.wav';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)});
@@ -425,11 +480,18 @@ function wav(s){const b=s.buf,sr=b.sampleRate,a=Math.floor(s.start*sr),e=Math.fl
   return new Blob([dv],{type:'audio/wav'})}
 
 /* ---------- step 3: shape and mapping ---------- */
-const fmtP={vol:v=>Math.round(v*100)+'%',tune:v=>(v>0?'+':'')+v+' st',fine:v=>(v>0?'+':'')+v+' ct',att:v=>v<.01?Math.round(v*1000)+' ms':v<1?Math.round(v*1000)+' ms':v.toFixed(2)+' s',rel:v=>v<1?Math.round(v*1000)+' ms':v.toFixed(2)+' s'};
+const fmtP={vol:v=>Math.round(v*100)+'%',tune:v=>(v>0?'+':'')+v+' st',fine:v=>(v>0?'+':'')+v+' ct',att:v=>v<.01?Math.round(v*1000)+' ms':v<1?Math.round(v*1000)+' ms':v.toFixed(2)+' s',rel:v=>v<1?Math.round(v*1000)+' ms':v.toFixed(2)+' s',xf:v=>Math.round(v*1000)+' ms',fc:v=>{const h=fcHz(v);return h>=1000?(h/1000).toFixed(1)+' kHz':Math.round(h)+' Hz'},fq:v=>Math.round(v*100)+'%',rv:v=>Math.round(v*100)+'%'};
 function showP(el){const k=el.dataset.p,s=cur();el.closest('label').querySelector('output').textContent=fmtP[k](s[k])}
 document.querySelectorAll('[data-p]').forEach(el=>el.addEventListener(el.type==='checkbox'?'change':'input',()=>{const k=el.dataset.p,s=cur();
   if(el.type==='checkbox')s[k]=el.checked;else{const v=+el.value;s[k]=k==='att'||k==='rel'?Math.round(3*v*v*1000)/1000:v;showP(el)}
-  if(k==='loop')drawWave();saveParams()}));
+  if(k==='loop'){$('xfRow').hidden=!s.loop;drawWave()}if(k==='xf')drawWave();liveFx(s,k);saveParams()}));
+function renderFx(){const s=cur(),off=!s.ft||s.ft==='off';document.querySelectorAll('#ftSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ft===(s.ft||'off')));
+  document.querySelectorAll('[data-p=fc],[data-p=fq]').forEach(el=>el.disabled=off)}
+$('ftSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const s=cur(),ft=b.dataset.ft;if(s.ft===ft)return;
+  s.ft=ft;if(ft!=='off'){s.fc={lp:.55,hp:.3,bp:.5}[ft];document.querySelector('[data-p=fc]').value=s.fc;showP(document.querySelector('[data-p=fc]'))}
+  renderFx();saveParams()});   // notes already playing keep the filter they started with
+const showRv=()=>{$('rvSize').value=S.rvSize;$('rvSizeO').textContent=rvSec(S.rvSize).toFixed(1)+' s'};showRv();
+$('rvSize').addEventListener('input',()=>{S.rvSize=+$('rvSize').value;showRv();saveS();clearTimeout(irT);irT=setTimeout(makeIR,120)});
 let learn=null;
 function renderMap(){const s=cur(),z=S.mode==='zones';
   document.querySelectorAll('#mapBox .step').forEach(r=>{const k=r.dataset.z;r.hidden=S.mode==='kit'||(!z&&k!=='root');
@@ -458,14 +520,23 @@ function targets(n){
 function startVoice(s,semi,vel,id){
   resume();
   const t=ctx.currentTime,b=s.buf,st=Math.min(s.start,b.duration-.001),en=Math.max(Math.min(s.end,b.duration),st+.001);
-  const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=b;
+  const src=ctx.createBufferSource(),g=ctx.createGain(),lp=s.loop?loopRender(s):null;src.buffer=lp?lp.buf:b;
   const rate=2**((semi+s.tune+s.fine/100)/12);src.playbackRate.value=rate;
   const pk=s.vol*(.3+.7*vel);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(pk,t+Math.max(.002,s.att));
-  src.connect(g).connect(master);
-  if(s.loop){src.loop=true;src.loopStart=st;src.loopEnd=en;src.start(t,st)}else src.start(t,st,en-st);
-  const v={src,g,s,id,t0:t,rate,st,en,off:false};voices.add(v);
-  src.onended=()=>{g.disconnect();voices.delete(v);if(!voices.size)$('led').classList.toggle('on',rec.state==='rec')};
+  let f=null,send=null;
+  if(s.ft&&s.ft!=='off'){f=ctx.createBiquadFilter();setFilter(f,s);src.connect(f).connect(g)}else src.connect(g);
+  g.connect(master);
+  if(s.rv>0){send=ctx.createGain();send.gain.value=s.rv;g.connect(send).connect(rvIn)}
+  if(lp){src.loop=true;src.loopStart=lp.ls;src.loopEnd=lp.le;src.start(t,st)}else src.start(t,st,en-st);
+  const v={src,g,f,send,s,id,t0:t,rate,st,en,lp,off:false};voices.add(v);
+  src.onended=()=>{g.disconnect();f?.disconnect();send?.disconnect();voices.delete(v);if(!voices.size)$('led').classList.toggle('on',rec.state==='rec')};
   $('led').classList.add('on');animate();return v}
+const fcHz=v=>20*2**(v*10);
+function setFilter(f,s,t){f.type={lp:'lowpass',hp:'highpass',bp:'bandpass'}[s.ft];const q=s.ft==='bp'?.6+s.fq*12:.7+s.fq*s.fq*18;
+  if(t==null){f.frequency.value=fcHz(s.fc);f.Q.value=q}else{f.frequency.setTargetAtTime(fcHz(s.fc),t,.015);f.Q.setTargetAtTime(q,t,.015)}}
+// filter and reverb changes reach notes that are already sounding
+function liveFx(s,k){if(!ctx)return;const t=ctx.currentTime;for(const v of voices)if(v.s===s){
+  if((k==='fc'||k==='fq')&&v.f)setFilter(v.f,s,t);if(k==='rv'&&v.send)v.send.gain.setTargetAtTime(s.rv,t,.02)}}
 function release(v,r){if(v.off)return;v.off=true;const t=ctx.currentTime,g=v.g.gain;
   if(g.cancelAndHoldAtTime)g.cancelAndHoldAtTime(t);else{g.cancelScheduledValues(t);g.setValueAtTime(g.value,t)}
   g.setTargetAtTime(0,t,Math.max(.003,r)/4);try{v.src.stop(t+Math.max(.01,r)+.05)}catch(e){}}
@@ -485,7 +556,7 @@ function auditionOff(id){for(const v of voices)if(v.id===id&&!(v.s.oneshot&&!v.s
 let playhead=null,anim=false;
 function animate(){if(anim)return;anim=true;requestAnimationFrame(function f(){
   const s=cur();let v=null;for(const x of voices)if(x.s===s&&!x.off)v=x;
-  if(v){const el=(ctx.currentTime-v.t0)*v.rate,len=v.en-v.st;playhead=v.s.loop?v.st+(el%len):Math.min(v.en,v.st+el)}else playhead=null;
+  if(v){const el=(ctx.currentTime-v.t0)*v.rate,len=v.en-v.st;playhead=v.lp?(v.st+el<v.lp.le?v.st+el:v.lp.ls+(v.st+el-v.lp.ls)%(v.lp.le-v.lp.ls)):Math.min(v.en,v.st+el)}else playhead=null;
   drawWave();if(voices.size)requestAnimationFrame(f);else{anim=false;playhead=null;drawWave()}})}
 
 /* ---------- keyboard ---------- */
